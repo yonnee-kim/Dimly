@@ -179,6 +179,25 @@ final class BrightnessCoordinatorTests: XCTestCase {
         XCTAssertEqual(gamma.applied.first?.level ?? 0, 0.6, accuracy: 0.0001)
     }
 
+    /// reapplyAll의 스킵 이유는 둘이다. 부적격 디스플레이와, 저장값 없는
+    /// 디스플레이. 위 테스트는 전자만 덮으므로 후자를 따로 검증한다.
+    /// includesBuiltin을 켜서 적격성 변수를 제거하고 저장 유무만 남긴다.
+    func testReapplyAllSkipsDisplaysWithoutStoredLevel() {
+        let store = MockStore()
+        store.setLevel(0.6, for: external.key)
+        let (coordinator, gamma, _) = makeCoordinator(
+            cursorOn: nil,
+            settings: MockSettings(includesBuiltin: true),
+            store: store
+        )
+
+        coordinator.reapplyAll()
+
+        XCTAssertEqual(gamma.applied.count, 1)
+        XCTAssertEqual(gamma.applied.first?.id, external.id)
+        XCTAssertEqual(gamma.applied.first?.level ?? 0, 0.6, accuracy: 0.0001)
+    }
+
     func testSetLevelClampsAndPersists() {
         let (coordinator, gamma, store) = makeCoordinator(cursorOn: external)
 
