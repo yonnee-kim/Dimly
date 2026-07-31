@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          xcodebuild -project Dimly.xcodeproj \
+            -scheme Dimly \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      # 공증을 추가할 지점:
+      # Developer ID 인증서를 시크릿으로 넣고 codesign --deep --sign 실행 후
+      # xcrun notarytool submit --wait, xcrun stapler staple 순으로 이어붙인다.
+
+      - name: Package
+        run: |
+          cd build/Build/Products/Release
+          ditto -c -k --keepParent Dimly.app Dimly.zip
+          mv Dimly.zip "$GITHUB_WORKSPACE/"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Dimly.zip
+          generate_release_notes: true
