@@ -1,0 +1,43 @@
+name: Dimly
+options:
+  bundleIdPrefix: dev.yonnee
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+targets:
+  Dimly:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.yonnee.Dimly
+        INFOPLIST_FILE: Sources/Resources/Info.plist
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: "NO"
+        ENABLE_HARDENED_RUNTIME: "YES"
+
+  DimlyTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/DimlyTests
+    dependencies:
+      - target: Dimly
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+
+schemes:
+  Dimly:
+    build:
+      targets:
+        Dimly: all
+    test:
+      targets:
+        - DimlyTests
