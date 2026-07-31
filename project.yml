@@ -20,7 +20,6 @@ targets:
         SWIFT_VERSION: "6.0"
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGNING_REQUIRED: "NO"
-        ENABLE_HARDENED_RUNTIME: "YES"
 
   DimlyTests:
     type: bundle.unit-test
