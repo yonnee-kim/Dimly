@@ -1,9 +1,49 @@
 import AppKit
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
+    private var coordinator: BrightnessCoordinator!
+    private var registry: DisplayRegistry!
+    private var hotkeys: HotkeyBackend!
+    private let settings = Settings()
+
+    private enum HotkeyID {
+        static let brighten: UInt32 = 1
+        static let dim: UInt32 = 2
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !isAlreadyRunning() else {
+            NSApp.terminate(nil)
+            return
+        }
+
+        registry = DisplayRegistry()
+        coordinator = BrightnessCoordinator(
+            gamma: GammaController(),
+            displays: registry,
+            store: BrightnessStore(),
+            settings: settings
+        )
+
+        registry.onReconfigure = { [weak self] in
+            self?.coordinator.reapplyAll()
+        }
+
+        setUpStatusItem()
+        registerHotkeys()
+        coordinator.reapplyAll()
+    }
+
+    private func isAlreadyRunning() -> Bool {
+        let bundleID = Bundle.main.bundleIdentifier ?? "dev.yonnee.Dimly"
+        return NSRunningApplication
+            .runningApplications(withBundleIdentifier: bundleID)
+            .count > 1
+    }
+
+    private func setUpStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(
             systemSymbolName: "sun.max",
@@ -11,5 +51,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         item.button?.image?.isTemplate = true
         statusItem = item
+    }
+
+    private func registerHotkeys() {
+        hotkeys = CarbonHotkeyBackend()
+        registerHotkey(settings.brighten, kind: .brighten)
+        registerHotkey(settings.dim, kind: .dim)
+    }
+
+    /// - Returns: 등록 성공 여부. 다른 앱이 같은 조합을 선점했으면 false.
+    @discardableResult
+    private func registerHotkey(_ shortcut: Shortcut, kind: ShortcutKind) -> Bool {
+        let id = kind == .brighten ? HotkeyID.brighten : HotkeyID.dim
+        let sign: Double = kind == .brighten ? 1 : -1
+        return hotkeys.register(shortcut, id: id) { [weak self] in
+            guard let self else { return }
+            self.adjust(by: sign * self.settings.stepSize)
+        }
+    }
+
+    private func adjust(by delta: Double) {
+        coordinator.adjust(by: delta)
     }
 }
