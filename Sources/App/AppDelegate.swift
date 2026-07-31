@@ -40,8 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.showPreferences()
         }
         registerHotkeys()
-        if settings.usesBrightnessKeys {
-            _ = enableBrightnessKeys()
+        // 권한이 나중에 취소됐다면 활성화가 실패한다. 설정을 true로 두면
+        // 설정 창이 "켜짐"으로 표시하면서 실제로는 아무것도 동작하지 않는다.
+        if settings.usesBrightnessKeys && !enableBrightnessKeys() {
+            settings.usesBrightnessKeys = false
         }
         coordinator.reapplyAll()
     }

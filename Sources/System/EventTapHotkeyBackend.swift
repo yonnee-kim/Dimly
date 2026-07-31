@@ -78,6 +78,9 @@ final class EventTapHotkeyBackend {
     func stop() {
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
+            // 마지막 참조를 놓기 전에 무효화해야 Mach 포트가 회수된다.
+            // 빠뜨리면 옵션을 껐다 켤 때마다 포트가 하나씩 샌다.
+            CFMachPortInvalidate(tap)
         }
         if let source = runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetCurrent(), source, .commonModes)
