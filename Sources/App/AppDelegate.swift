@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registry: DisplayRegistry!
     private var hotkeys: HotkeyBackend!
     private let settings = Settings()
+    private let hud = HUDController()
 
     private enum HotkeyID {
         static let brighten: UInt32 = 1
@@ -71,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func adjust(by delta: Double) {
-        coordinator.adjust(by: delta)
+        guard let result = coordinator.adjust(by: delta) else { return }
+        hud.show(level: result.level, on: result.display.frame)
     }
 }
