@@ -29,10 +29,16 @@ final class Settings: SettingsProviding {
         set { setShortcut(newValue, forKey: Keys.dim) }
     }
 
+    var usesBrightnessKeys: Bool {
+        get { defaults.bool(forKey: Keys.usesBrightnessKeys) }
+        set { defaults.set(newValue, forKey: Keys.usesBrightnessKeys) }
+    }
+
     private func registerDefaults() {
         defaults.register(defaults: [
             Keys.includesBuiltin: false,
             Keys.stepSize: 0.1,
+            Keys.usesBrightnessKeys: false,
         ])
     }
 
@@ -51,5 +57,6 @@ final class Settings: SettingsProviding {
         static let stepSize = "stepSize"
         static let brighten = "shortcut.brighten"
         static let dim = "shortcut.dim"
+        static let usesBrightnessKeys = "usesBrightnessKeys"
     }
 }

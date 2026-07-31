@@ -15,6 +15,8 @@ final class PreferencesWindowController: NSWindowController {
     private let dimRecorder = ShortcutRecorderView(
         frame: NSRect(x: 0, y: 0, width: 160, height: 26)
     )
+    private let brightnessKeysToggle = NSSwitch()
+    var onBrightnessKeysToggled: ((Bool) -> Void)?
 
     init(
         settings: Settings,
@@ -71,6 +73,7 @@ final class PreferencesWindowController: NSWindowController {
             NSBox.horizontalSeparator(),
             stepSizeRow(),
             builtinToggleRow(),
+            brightnessKeysRow(),
             loginItemRow(),
         ])
         stack.orientation = .vertical
@@ -125,6 +128,13 @@ final class PreferencesWindowController: NSWindowController {
         return labeledRow(title: "로그인 시 실행", control: toggle)
     }
 
+    private func brightnessKeysRow() -> NSView {
+        brightnessKeysToggle.state = settings.usesBrightnessKeys ? .on : .off
+        brightnessKeysToggle.target = self
+        brightnessKeysToggle.action = #selector(brightnessKeysToggled(_:))
+        return labeledRow(title: "밝기 키 사용", control: brightnessKeysToggle)
+    }
+
     @objc private func stepSizeChanged(_ sender: NSPopUpButton) {
         let percent = Double(sender.title.dropLast()) ?? 10
         settings.stepSize = percent / 100
@@ -136,6 +146,15 @@ final class PreferencesWindowController: NSWindowController {
 
     @objc private func loginItemToggled(_ sender: NSSwitch) {
         loginItem.isEnabled = sender.state == .on
+    }
+
+    @objc private func brightnessKeysToggled(_ sender: NSSwitch) {
+        onBrightnessKeysToggled?(sender.state == .on)
+    }
+
+    /// 권한 거부 등으로 활성화에 실패했을 때 토글을 되돌린다.
+    func revertBrightnessKeysToggle() {
+        brightnessKeysToggle.state = .off
     }
 }
 

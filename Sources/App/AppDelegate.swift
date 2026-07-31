@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: BrightnessCoordinator!
     private var registry: DisplayRegistry!
     private var hotkeys: HotkeyBackend!
+    private var eventTap: EventTapHotkeyBackend?
     private let settings = Settings()
     private let hud = HUDController()
     private let loginItem = LoginItemService()
@@ -39,6 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.showPreferences()
         }
         registerHotkeys()
+        if settings.usesBrightnessKeys {
+            _ = enableBrightnessKeys()
+        }
         coordinator.reapplyAll()
     }
 
@@ -87,7 +91,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return true
             }
+            preferences?.onBrightnessKeysToggled = { [weak self] isOn in
+                guard let self else { return }
+                if isOn {
+                    if self.enableBrightnessKeys() {
+                        self.settings.usesBrightnessKeys = true
+                    } else {
+                        self.preferences?.revertBrightnessKeysToggle()
+                        EventTapHotkeyBackend.requestAccessibilityPermission()
+                    }
+                } else {
+                    self.eventTap?.stop()
+                    self.eventTap = nil
+                    self.settings.usesBrightnessKeys = false
+                }
+            }
         }
         preferences?.showWindow(nil)
+    }
+
+    @discardableResult
+    private func enableBrightnessKeys() -> Bool {
+        guard EventTapHotkeyBackend.hasAccessibilityPermission() else { return false }
+
+        let backend = EventTapHotkeyBackend(displays: registry)
+        backend.onBrightnessKey = { [weak self] direction in
+            guard let self else { return }
+            self.adjust(by: direction * self.settings.stepSize)
+        }
+        guard backend.start() else { return false }
+
+        eventTap = backend
+        return true
     }
 }
