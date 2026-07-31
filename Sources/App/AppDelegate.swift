@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var statusItem: NSStatusItem?
+    private var menuBar: MenuBarController!
     private var coordinator: BrightnessCoordinator!
     private var registry: DisplayRegistry!
     private var hotkeys: HotkeyBackend!
@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.coordinator.reapplyAll()
         }
 
-        setUpStatusItem()
+        menuBar = MenuBarController(coordinator: coordinator, displays: registry)
         registerHotkeys()
         coordinator.reapplyAll()
     }
@@ -42,16 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return NSRunningApplication
             .runningApplications(withBundleIdentifier: bundleID)
             .count > 1
-    }
-
-    private func setUpStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(
-            systemSymbolName: "sun.max",
-            accessibilityDescription: "Dimly"
-        )
-        item.button?.image?.isTemplate = true
-        statusItem = item
     }
 
     private func registerHotkeys() {
