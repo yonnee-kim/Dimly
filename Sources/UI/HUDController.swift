@@ -3,7 +3,7 @@ import AppKit
 /// 밝기 조절 시 표시되는 오버레이 패널의 수명을 관리한다.
 @MainActor
 final class HUDController {
-    private let panelSize = NSSize(width: 200, height: 200)
+    private let panelSize = NSSize(width: 360, height: 76)
     private let visibleDuration: TimeInterval = 1.2
     private let fadeDuration: TimeInterval = 0.25
 
@@ -11,15 +11,26 @@ final class HUDController {
     private var hudView: HUDView?
     private var dismissTimer: Timer?
 
+    /// show() 호출마다 증가한다. 페이드 완료 핸들러가 자기 세대가 아니면 무시하도록.
+    private var generation = 0
+
     func show(level: Double, on displayFrame: CGRect) {
+        generation += 1
         let panel = existingPanel()
-        hudView?.level = level
+        hudView?.fillRatio = Self.normalize(level)
 
         panel.setFrame(frame(in: displayFrame), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
         restartDismissTimer()
+    }
+
+    /// 밝기 하한~상한을 0~1로 편다. 하한에서 바가 완전히 비도록 하기 위함이다.
+    private static func normalize(_ level: Double) -> Double {
+        let range = BrightnessCoordinator.maxLevel - BrightnessCoordinator.minLevel
+        guard range > 0 else { return 1 }
+        return (level - BrightnessCoordinator.minLevel) / range
     }
 
     private func existingPanel() -> NSPanel {
@@ -38,14 +49,12 @@ final class HUDController {
         panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let effect = NSVisualEffectView(
-            frame: NSRect(origin: .zero, size: panelSize)
-        )
+        let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: panelSize))
         effect.material = .hudWindow
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.wantsLayer = true
-        effect.layer?.cornerRadius = 18
+        effect.layer?.cornerRadius = 22
         effect.layer?.masksToBounds = true
         effect.autoresizingMask = [.width, .height]
 
@@ -87,32 +96,28 @@ final class HUDController {
         )
     }
 
-    // Swift 6의 동시성 검사는 Timer.scheduledTimer와
-    // NSAnimationContext.runAnimationGroup의 후행 클로저를 nonisolated로 취급해
-    // MainActor 격리 멤버 호출을 거부한다. DispatchWorkItem 우회(CarbonHotkeyBackend.swift와
-    // 동일한 사례로 시도)는 여기서는 통하지 않았다 — 그 사례는 Sendable 캡처 추론 문제였을 뿐
-    // actor 경계를 넘나드는 문제가 아니었기 때문이다. 두 클로저 모두 실제로는 항상 메인
-    // 런루프에서 실행되므로(타이머는 메인에서 예약되고, 애니메이션 콜백도 메인에서 온다)
-    // MainActor.assumeIsolated로 그 사실을 단언한다.
     private func restartDismissTimer() {
         dismissTimer?.invalidate()
+        let scheduled = generation
         dismissTimer = Timer.scheduledTimer(
             withTimeInterval: visibleDuration,
             repeats: false
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.fadeOut()
+                self?.fadeOut(for: scheduled)
             }
         }
     }
 
-    private func fadeOut() {
-        guard let panel else { return }
+    private func fadeOut(for scheduled: Int) {
+        guard scheduled == generation, let panel else { return }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = fadeDuration
             panel.animator().alphaValue = 0
-        } completionHandler: {
+        } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
+                // 페이드 도중 다시 표시됐다면 이 완료는 낡은 것이다.
+                guard let self, scheduled == self.generation else { return }
                 panel.orderOut(nil)
             }
         }
