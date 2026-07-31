@@ -31,7 +31,11 @@ final class BrightnessStore: BrightnessPersisting {
         }
     }
 
+    /// 값을 개별적으로 변환한다. 딕셔너리 전체를 `as? [String: Double]`로
+    /// 캐스팅하면 항목 하나만 손상돼도 전체가 nil이 되어 모든 디스플레이의
+    /// 저장된 밝기가 한꺼번에 사라진다.
     private func storage() -> [String: Double] {
-        defaults.dictionary(forKey: storageKey) as? [String: Double] ?? [:]
+        let raw = defaults.dictionary(forKey: storageKey) ?? [:]
+        return raw.compactMapValues { $0 as? Double }
     }
 }

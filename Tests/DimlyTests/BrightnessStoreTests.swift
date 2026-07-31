@@ -36,6 +36,20 @@ final class BrightnessStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.level(for: key), 0.4)
     }
 
+    /// 손상된 항목 하나가 나머지를 전부 날려버리면 안 된다.
+    func testIgnoresOnlyCorruptedEntries() {
+        let store = BrightnessStore(defaults: defaults)
+        let good = DisplayKey(vendor: 1, model: 2, serial: 3)
+        store.setLevel(0.6, for: good)
+
+        var raw = defaults.dictionary(forKey: "displayBrightnessLevels") ?? [:]
+        raw["corrupted-entry"] = "not a number"
+        defaults.set(raw, forKey: "displayBrightnessLevels")
+
+        XCTAssertEqual(store.level(for: good), 0.6)
+        XCTAssertEqual(store.allLevels().count, 1)
+    }
+
     func testKeepsLevelsForMultipleDisplays() {
         let store = BrightnessStore(defaults: defaults)
         let a = DisplayKey(vendor: 1, model: 1, serial: 1)
