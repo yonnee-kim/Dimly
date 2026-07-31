@@ -1,0 +1,195 @@
+import XCTest
+@testable import Dimly
+
+private final class MockGamma: GammaApplying {
+    private(set) var applied: [(id: CGDirectDisplayID, level: Double)] = []
+    private(set) var restoreCount = 0
+
+    func apply(level: Double, to displayID: CGDirectDisplayID) {
+        applied.append((displayID, level))
+    }
+
+    func restoreAll() {
+        restoreCount += 1
+    }
+}
+
+private final class MockDisplays: DisplayProviding {
+    var displays: [Display]
+    var cursorDisplay: Display?
+
+    init(displays: [Display], cursorDisplay: Display?) {
+        self.displays = displays
+        self.cursorDisplay = cursorDisplay
+    }
+
+    func displayUnderCursor() -> Display? { cursorDisplay }
+}
+
+private final class MockSettings: SettingsProviding {
+    var includesBuiltin: Bool
+    var stepSize: Double
+
+    init(includesBuiltin: Bool = false, stepSize: Double = 0.1) {
+        self.includesBuiltin = includesBuiltin
+        self.stepSize = stepSize
+    }
+}
+
+private final class MockStore: BrightnessPersisting {
+    private var levels: [DisplayKey: Double] = [:]
+
+    func level(for key: DisplayKey) -> Double? { levels[key] }
+    func setLevel(_ level: Double, for key: DisplayKey) { levels[key] = level }
+    func allLevels() -> [DisplayKey: Double] { levels }
+}
+
+private func makeDisplay(
+    id: CGDirectDisplayID,
+    serial: UInt32,
+    isBuiltin: Bool
+) -> Display {
+    Display(
+        id: id,
+        key: DisplayKey(vendor: 1, model: 1, serial: serial),
+        name: "Test \(id)",
+        isBuiltin: isBuiltin,
+        frame: CGRect(x: 0, y: 0, width: 100, height: 100)
+    )
+}
+
+final class BrightnessCoordinatorTests: XCTestCase {
+    private let external = makeDisplay(id: 1, serial: 10, isBuiltin: false)
+    private let builtin = makeDisplay(id: 2, serial: 20, isBuiltin: true)
+
+    private func makeCoordinator(
+        cursorOn cursor: Display?,
+        settings: MockSettings = MockSettings(),
+        gamma: MockGamma = MockGamma(),
+        store: MockStore = MockStore()
+    ) -> (BrightnessCoordinator, MockGamma, MockStore) {
+        let displays = MockDisplays(
+            displays: [external, builtin],
+            cursorDisplay: cursor
+        )
+        let coordinator = BrightnessCoordinator(
+            gamma: gamma,
+            displays: displays,
+            store: store,
+            settings: settings
+        )
+        return (coordinator, gamma, store)
+    }
+
+    func testAdjustsDisplayUnderCursor() {
+        let (coordinator, gamma, _) = makeCoordinator(cursorOn: external)
+
+        let result = coordinator.adjust(by: -0.1)
+
+        XCTAssertEqual(result?.display, external)
+        XCTAssertEqual(result?.level ?? 0, 0.9, accuracy: 0.0001)
+        XCTAssertEqual(gamma.applied.count, 1)
+        XCTAssertEqual(gamma.applied.first?.id, external.id)
+    }
+
+    func testIgnoresBuiltinWhenExcluded() {
+        let (coordinator, gamma, _) = makeCoordinator(
+            cursorOn: builtin,
+            settings: MockSettings(includesBuiltin: false)
+        )
+
+        XCTAssertNil(coordinator.adjust(by: -0.1))
+        XCTAssertTrue(gamma.applied.isEmpty)
+    }
+
+    func testAdjustsBuiltinWhenIncluded() {
+        let (coordinator, gamma, _) = makeCoordinator(
+            cursorOn: builtin,
+            settings: MockSettings(includesBuiltin: true)
+        )
+
+        XCTAssertNotNil(coordinator.adjust(by: -0.1))
+        XCTAssertEqual(gamma.applied.first?.id, builtin.id)
+    }
+
+    func testClampsToMinimum() {
+        let (coordinator, _, _) = makeCoordinator(cursorOn: external)
+
+        for _ in 0..<20 { coordinator.adjust(by: -0.1) }
+
+        XCTAssertEqual(
+            coordinator.level(for: external),
+            BrightnessCoordinator.minLevel,
+            accuracy: 0.0001
+        )
+    }
+
+    func testClampsToMaximum() {
+        let (coordinator, _, _) = makeCoordinator(cursorOn: external)
+
+        for _ in 0..<20 { coordinator.adjust(by: 0.1) }
+
+        XCTAssertEqual(
+            coordinator.level(for: external),
+            BrightnessCoordinator.maxLevel,
+            accuracy: 0.0001
+        )
+    }
+
+    func testPersistsAdjustedLevel() {
+        let (coordinator, _, store) = makeCoordinator(cursorOn: external)
+
+        coordinator.adjust(by: -0.3)
+
+        XCTAssertEqual(store.level(for: external.key) ?? 0, 0.7, accuracy: 0.0001)
+    }
+
+    func testStartsFromStoredLevel() {
+        let store = MockStore()
+        store.setLevel(0.5, for: external.key)
+        let (coordinator, _, _) = makeCoordinator(cursorOn: external, store: store)
+
+        let result = coordinator.adjust(by: -0.1)
+
+        XCTAssertEqual(result?.level ?? 0, 0.4, accuracy: 0.0001)
+    }
+
+    func testDefaultsToFullBrightnessWhenUnstored() {
+        let (coordinator, _, _) = makeCoordinator(cursorOn: external)
+        XCTAssertEqual(coordinator.level(for: external), 1.0, accuracy: 0.0001)
+    }
+
+    func testReturnsNilWhenNoCursorDisplay() {
+        let (coordinator, gamma, _) = makeCoordinator(cursorOn: nil)
+
+        XCTAssertNil(coordinator.adjust(by: -0.1))
+        XCTAssertTrue(gamma.applied.isEmpty)
+    }
+
+    func testReapplyAllSkipsBuiltinWhenExcluded() {
+        let store = MockStore()
+        store.setLevel(0.6, for: external.key)
+        store.setLevel(0.3, for: builtin.key)
+        let (coordinator, gamma, _) = makeCoordinator(cursorOn: nil, store: store)
+
+        coordinator.reapplyAll()
+
+        XCTAssertEqual(gamma.applied.count, 1)
+        XCTAssertEqual(gamma.applied.first?.id, external.id)
+        XCTAssertEqual(gamma.applied.first?.level ?? 0, 0.6, accuracy: 0.0001)
+    }
+
+    func testSetLevelClampsAndPersists() {
+        let (coordinator, gamma, store) = makeCoordinator(cursorOn: external)
+
+        let result = coordinator.setLevel(0.02, for: external)
+
+        XCTAssertEqual(result.level, BrightnessCoordinator.minLevel, accuracy: 0.0001)
+        XCTAssertEqual(
+            store.level(for: external.key) ?? 0,
+            BrightnessCoordinator.minLevel,
+            accuracy: 0.0001
+        )
+        XCTAssertEqual(gamma.applied.count, 1)
+    }
+}
