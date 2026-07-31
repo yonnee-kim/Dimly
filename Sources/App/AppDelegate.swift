@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotkeys: HotkeyBackend!
     private let settings = Settings()
     private let hud = HUDController()
+    private let loginItem = LoginItemService()
+    private var preferences: PreferencesWindowController?
 
     private enum HotkeyID {
         static let brighten: UInt32 = 1
@@ -33,6 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menuBar = MenuBarController(coordinator: coordinator, displays: registry)
+        menuBar.onOpenPreferences = { [weak self] in
+            self?.showPreferences()
+        }
         registerHotkeys()
         coordinator.reapplyAll()
     }
@@ -64,5 +69,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func adjust(by delta: Double) {
         guard let result = coordinator.adjust(by: delta) else { return }
         hud.show(level: result.level, on: result.display.frame)
+    }
+
+    private func showPreferences() {
+        if preferences == nil {
+            preferences = PreferencesWindowController(
+                settings: settings,
+                loginItem: loginItem
+            ) { [weak self] shortcut, kind in
+                guard let self else { return false }
+                // 등록에 성공한 경우에만 저장한다.
+                // 실패한 조합을 저장하면 다음 실행 때 단축키가 죽는다.
+                guard self.registerHotkey(shortcut, kind: kind) else { return false }
+                switch kind {
+                case .brighten: self.settings.brighten = shortcut
+                case .dim: self.settings.dim = shortcut
+                }
+                return true
+            }
+        }
+        preferences?.showWindow(nil)
     }
 }
