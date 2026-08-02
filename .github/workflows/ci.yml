@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 이 프로젝트는 isolated deinit(SE-0371) 등 최신 Swift 기능을 쓴다.
+      # 러너 기본 Xcode가 낮으면 컴파일이 실패하므로 설치된 것 중 최신을 고른다.
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Test
+        run: |
+          xcodebuild test -project Dimly.xcodeproj -scheme Dimly \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO

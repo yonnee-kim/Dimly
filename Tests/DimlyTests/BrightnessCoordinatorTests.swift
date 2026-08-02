@@ -211,4 +211,54 @@ final class BrightnessCoordinatorTests: XCTestCase {
         )
         XCTAssertEqual(gamma.applied.count, 1)
     }
+
+    /// 손으로 고친 plist나 구버전 포맷 등, 저장값이 범위 밖일 수 있다.
+    /// 15% 하한이 검은 화면을 막는 유일한 안전장치이므로 여기서 지켜야 한다.
+    func testReapplyAllClampsStoredValueBelowMinimum() {
+        let store = MockStore()
+        store.setLevel(0.0, for: external.key)
+        let (coordinator, gamma, _) = makeCoordinator(cursorOn: nil, store: store)
+
+        coordinator.reapplyAll()
+
+        XCTAssertEqual(gamma.applied.first?.level ?? -1, BrightnessCoordinator.minLevel, accuracy: 0.0001)
+    }
+
+    func testReapplyAllClampsStoredValueAboveMaximum() {
+        let store = MockStore()
+        store.setLevel(1.5, for: external.key)
+        let (coordinator, gamma, _) = makeCoordinator(cursorOn: nil, store: store)
+
+        coordinator.reapplyAll()
+
+        XCTAssertEqual(gamma.applied.first?.level ?? -1, BrightnessCoordinator.maxLevel, accuracy: 0.0001)
+    }
+
+    func testNormalizedPositionAtMinimumIsZero() {
+        XCTAssertEqual(
+            BrightnessCoordinator.normalizedPosition(for: BrightnessCoordinator.minLevel),
+            0,
+            accuracy: 0.0001
+        )
+    }
+
+    func testNormalizedPositionAtMaximumIsOne() {
+        XCTAssertEqual(
+            BrightnessCoordinator.normalizedPosition(for: BrightnessCoordinator.maxLevel),
+            1,
+            accuracy: 0.0001
+        )
+    }
+
+    func testNormalizedPositionAtMidpoint() {
+        XCTAssertEqual(BrightnessCoordinator.normalizedPosition(for: 0.575), 0.5, accuracy: 0.0001)
+    }
+
+    func testNormalizedPositionClampsBelowMinimum() {
+        XCTAssertEqual(BrightnessCoordinator.normalizedPosition(for: 0), 0, accuracy: 0.0001)
+    }
+
+    func testNormalizedPositionClampsAboveMaximum() {
+        XCTAssertEqual(BrightnessCoordinator.normalizedPosition(for: 1.5), 1, accuracy: 0.0001)
+    }
 }

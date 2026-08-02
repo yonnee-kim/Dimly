@@ -49,6 +49,14 @@ final class BrightnessCoordinator {
         store.level(for: display.key) ?? Self.maxLevel
     }
 
+    /// 밝기 레벨을 0~1 위치로 편다. 하한이 0, 상한이 1이 되어
+    /// UI가 "끝까지 줄였다"를 정확히 표현할 수 있다.
+    static func normalizedPosition(for level: Double) -> Double {
+        let range = maxLevel - minLevel
+        guard range > 0 else { return 1 }
+        return min(max((level - minLevel) / range, 0), 1)
+    }
+
     /// 조절 대상이 되는 디스플레이. 메뉴와 조절 로직이 같은 기준을 쓰도록
     /// 여기 한 곳에서만 판단한다.
     var eligibleDisplays: [Display] {

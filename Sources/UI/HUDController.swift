@@ -17,20 +17,13 @@ final class HUDController {
     func show(level: Double, on displayFrame: CGRect) {
         generation += 1
         let panel = existingPanel()
-        hudView?.fillRatio = Self.normalize(level)
+        hudView?.fillRatio = BrightnessCoordinator.normalizedPosition(for: level)
 
         panel.setFrame(frame(in: displayFrame), display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
         restartDismissTimer()
-    }
-
-    /// 밝기 하한~상한을 0~1로 편다. 하한에서 바가 완전히 비도록 하기 위함이다.
-    private static func normalize(_ level: Double) -> Double {
-        let range = BrightnessCoordinator.maxLevel - BrightnessCoordinator.minLevel
-        guard range > 0 else { return 1 }
-        return (level - BrightnessCoordinator.minLevel) / range
     }
 
     private func existingPanel() -> NSPanel {

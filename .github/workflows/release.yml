@@ -28,12 +28,20 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
+      - name: Test
+        run: |
+          xcodebuild test -project Dimly.xcodeproj -scheme Dimly \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
+
       - name: Build
         run: |
+          VERSION="${GITHUB_REF_NAME#v}"
           xcodebuild -project Dimly.xcodeproj \
             -scheme Dimly \
             -configuration Release \
             -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGNING_REQUIRED=NO \
             build

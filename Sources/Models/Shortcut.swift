@@ -37,10 +37,13 @@ struct Shortcut: Codable, Equatable {
         if modifiers & UInt32(optionKey) != 0 { parts += "⌥" }
         if modifiers & UInt32(shiftKey) != 0 { parts += "⇧" }
         if modifiers & UInt32(cmdKey) != 0 { parts += "⌘" }
-        return parts + (character ?? Self.keyName(for: keyCode))
+        return parts + (Self.keyName(for: keyCode) ?? character ?? "Key \(keyCode)")
     }
 
-    static func keyName(for keyCode: UInt32) -> String {
+    /// 표에 있는 키만 이름을 준다. Home/End 등 charactersIgnoringModifiers가
+    /// 출력 불가능한 유니코드를 주는 키들이 여기 있으므로, displayString은
+    /// 이 결과를 character보다 항상 우선해야 한다.
+    static func keyName(for keyCode: UInt32) -> String? {
         switch Int(keyCode) {
         case kVK_ANSI_LeftBracket: return "["
         case kVK_ANSI_RightBracket: return "]"
@@ -54,7 +57,7 @@ struct Shortcut: Codable, Equatable {
         case kVK_F13: return "F13"
         case kVK_F14: return "F14"
         case kVK_F15: return "F15"
-        default: return "Key \(keyCode)"
+        default: return nil
         }
     }
 }
