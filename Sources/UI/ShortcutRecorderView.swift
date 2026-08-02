@@ -23,6 +23,10 @@ final class ShortcutRecorderView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
 
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: 160, height: 26)
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -60,7 +64,8 @@ final class ShortcutRecorderView: NSView {
 
         let captured = Shortcut(
             keyCode: UInt32(event.keyCode),
-            modifiers: modifiers
+            modifiers: modifiers,
+            character: event.charactersIgnoringModifiers?.uppercased()
         )
         shortcut = captured
         isRecording = false

@@ -49,6 +49,12 @@ final class BrightnessCoordinator {
         store.level(for: display.key) ?? Self.maxLevel
     }
 
+    /// 조절 대상이 되는 디스플레이. 메뉴와 조절 로직이 같은 기준을 쓰도록
+    /// 여기 한 곳에서만 판단한다.
+    var eligibleDisplays: [Display] {
+        displays.displays.filter(isEligible)
+    }
+
     /// 저장된 레벨을 모든 대상 디스플레이에 다시 적용한다.
     /// 슬립 복귀·디스플레이 재연결 후 호출한다.
     func reapplyAll() {

@@ -99,14 +99,13 @@ final class HUDController {
     private func restartDismissTimer() {
         dismissTimer?.invalidate()
         let scheduled = generation
-        dismissTimer = Timer.scheduledTimer(
-            withTimeInterval: visibleDuration,
-            repeats: false
-        ) { [weak self] _ in
+        let timer = Timer(timeInterval: visibleDuration, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.fadeOut(for: scheduled)
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        dismissTimer = timer
     }
 
     private func fadeOut(for scheduled: Int) {

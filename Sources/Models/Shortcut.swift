@@ -9,6 +9,15 @@ enum ShortcutKind {
 struct Shortcut: Codable, Equatable {
     let keyCode: UInt32
     let modifiers: UInt32
+    /// 녹화 시점에 캡처한 문자. 키코드 표만으로는 대부분의 키를 이름 지을 수 없다.
+    /// 기존에 저장된 값과의 호환을 위해 옵셔널이다.
+    let character: String?
+
+    init(keyCode: UInt32, modifiers: UInt32, character: String? = nil) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        self.character = character
+    }
 
     /// ⌃⌥⌘] — 기본 밝게
     static let defaultBrighten = Shortcut(
@@ -28,7 +37,7 @@ struct Shortcut: Codable, Equatable {
         if modifiers & UInt32(optionKey) != 0 { parts += "⌥" }
         if modifiers & UInt32(shiftKey) != 0 { parts += "⇧" }
         if modifiers & UInt32(cmdKey) != 0 { parts += "⌘" }
-        return parts + Self.keyName(for: keyCode)
+        return parts + (character ?? Self.keyName(for: keyCode))
     }
 
     static func keyName(for keyCode: UInt32) -> String {

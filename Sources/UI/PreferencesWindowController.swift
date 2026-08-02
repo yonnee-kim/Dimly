@@ -16,6 +16,8 @@ final class PreferencesWindowController: NSWindowController {
         frame: NSRect(x: 0, y: 0, width: 160, height: 26)
     )
     private let brightnessKeysToggle = NSSwitch()
+    private let builtinToggle = NSSwitch()
+    private let loginItemToggle = NSSwitch()
     var onBrightnessKeysToggled: ((Bool) -> Void)?
 
     init(
@@ -37,7 +39,9 @@ final class PreferencesWindowController: NSWindowController {
         window.isReleasedWhenClosed = false
         super.init(window: window)
 
-        window.contentView = makeContentView()
+        let container = makeContentView()
+        window.contentView = container
+        window.setContentSize(container.fittingSize)
     }
 
     @available(*, unavailable)
@@ -48,6 +52,9 @@ final class PreferencesWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         brightenRecorder.shortcut = settings.brighten
         dimRecorder.shortcut = settings.dim
+        builtinToggle.state = settings.includesBuiltin ? .on : .off
+        loginItemToggle.state = loginItem.isEnabled ? .on : .off
+        brightnessKeysToggle.state = settings.usesBrightnessKeys ? .on : .off
         NSApp.activate(ignoringOtherApps: true)
         window?.center()
         super.showWindow(sender)
@@ -88,6 +95,7 @@ final class PreferencesWindowController: NSWindowController {
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             stack.topAnchor.constraint(equalTo: container.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
         ])
         return container
     }
@@ -106,30 +114,31 @@ final class PreferencesWindowController: NSWindowController {
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
         popup.addItems(withTitles: ["5%", "10%", "25%"])
         let current = Int((settings.stepSize * 100).rounded())
-        popup.selectItem(withTitle: "\(current)%")
+        let title = "\(current)%"
+        popup.selectItem(withTitle: title)
+        // stepSize가 5/10/25%가 아니면 selectItem(withTitle:)이 no-op이라
+        // 팝업이 첫 항목을 보여준 채 실제 값과 어긋난다. 10%로 대체한다.
+        if popup.titleOfSelectedItem != title {
+            popup.selectItem(withTitle: "10%")
+        }
         popup.target = self
         popup.action = #selector(stepSizeChanged(_:))
         return labeledRow(title: "조절 단위", control: popup)
     }
 
     private func builtinToggleRow() -> NSView {
-        let toggle = NSSwitch()
-        toggle.state = settings.includesBuiltin ? .on : .off
-        toggle.target = self
-        toggle.action = #selector(builtinToggled(_:))
-        return labeledRow(title: "내장 화면 포함", control: toggle)
+        builtinToggle.target = self
+        builtinToggle.action = #selector(builtinToggled(_:))
+        return labeledRow(title: "내장 화면 포함", control: builtinToggle)
     }
 
     private func loginItemRow() -> NSView {
-        let toggle = NSSwitch()
-        toggle.state = loginItem.isEnabled ? .on : .off
-        toggle.target = self
-        toggle.action = #selector(loginItemToggled(_:))
-        return labeledRow(title: "로그인 시 실행", control: toggle)
+        loginItemToggle.target = self
+        loginItemToggle.action = #selector(loginItemToggled(_:))
+        return labeledRow(title: "로그인 시 실행", control: loginItemToggle)
     }
 
     private func brightnessKeysRow() -> NSView {
-        brightnessKeysToggle.state = settings.usesBrightnessKeys ? .on : .off
         brightnessKeysToggle.target = self
         brightnessKeysToggle.action = #selector(brightnessKeysToggled(_:))
         return labeledRow(title: "밝기 키 사용", control: brightnessKeysToggle)

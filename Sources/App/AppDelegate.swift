@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -11,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hud = HUDController()
     private let loginItem = LoginItemService()
     private var preferences: PreferencesWindowController?
+    private let logger = Logger(subsystem: "dev.yonnee.Dimly", category: "hotkey")
 
     private enum HotkeyID {
         static let brighten: UInt32 = 1
@@ -35,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.coordinator.reapplyAll()
         }
 
-        menuBar = MenuBarController(coordinator: coordinator, displays: registry)
+        menuBar = MenuBarController(coordinator: coordinator)
         menuBar.onOpenPreferences = { [weak self] in
             self?.showPreferences()
         }
@@ -57,8 +59,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func registerHotkeys() {
         hotkeys = CarbonHotkeyBackend()
-        registerHotkey(settings.brighten, kind: .brighten)
-        registerHotkey(settings.dim, kind: .dim)
+        for (shortcut, kind) in [(settings.brighten, ShortcutKind.brighten),
+                                 (settings.dim, ShortcutKind.dim)] {
+            if !registerHotkey(shortcut, kind: kind) {
+                logger.error("단축키 등록 실패: \(shortcut.displayString, privacy: .public) — 다른 앱이 사용 중일 수 있다")
+            }
+        }
     }
 
     /// - Returns: 등록 성공 여부. 다른 앱이 같은 조합을 선점했으면 false.

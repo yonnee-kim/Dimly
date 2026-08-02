@@ -7,12 +7,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private let statusItem: NSStatusItem
     private let coordinator: BrightnessCoordinator
-    private let displays: DisplayProviding
     private var sliderDisplays: [Int: Display] = [:]
 
-    init(coordinator: BrightnessCoordinator, displays: DisplayProviding) {
+    init(coordinator: BrightnessCoordinator) {
         self.coordinator = coordinator
-        self.displays = displays
         statusItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.variableLength
         )
@@ -33,10 +31,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         sliderDisplays.removeAll()
 
-        let targets = displays.displays.filter { !$0.isBuiltin }
+        let targets = coordinator.eligibleDisplays
         if targets.isEmpty {
             let item = NSMenuItem(
-                title: "연결된 외장 모니터 없음",
+                title: "조절할 디스플레이 없음",
                 action: nil,
                 keyEquivalent: ""
             )

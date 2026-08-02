@@ -18,7 +18,7 @@ final class GammaController: GammaApplying {
             0, value, 1
         )
         if error != .success {
-            logger.error("감마 적용 실패: display=\(displayID), error=\(error.rawValue)")
+            logger.error("감마 적용 실패: display=\(displayID), level=\(level), error=\(error.rawValue)")
         }
     }
 

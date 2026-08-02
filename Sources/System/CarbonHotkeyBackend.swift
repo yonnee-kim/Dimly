@@ -17,6 +17,7 @@ protocol HotkeyBackend: AnyObject {
 final class CarbonHotkeyBackend: HotkeyBackend {
     private var handlers: [UInt32: () -> Void] = [:]
     private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
+    private var registered: [UInt32: (shortcut: Shortcut, handler: () -> Void)] = [:]
     private var eventHandler: EventHandlerRef?
     private let signature: OSType = 0x444D4C59  // 'DMLY'
 
@@ -43,8 +44,18 @@ final class CarbonHotkeyBackend: HotkeyBackend {
     }
 
     func register(_ shortcut: Shortcut, id: UInt32, handler: @escaping () -> Void) -> Bool {
+        let previous = registered[id]
         unregister(id: id)
+        if rawRegister(shortcut, id: id, handler: handler) { return true }
+        // 새 조합 등록에 실패했다. 되돌리지 않으면 이 ID는 등록이 사라진 채 남고,
+        // 설정 창은 살아 있다고 표시하면서 실제로는 아무 반응이 없게 된다.
+        if let previous {
+            _ = rawRegister(previous.shortcut, id: id, handler: previous.handler)
+        }
+        return false
+    }
 
+    private func rawRegister(_ shortcut: Shortcut, id: UInt32, handler: @escaping () -> Void) -> Bool {
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: signature, id: id)
         let status = RegisterEventHotKey(
@@ -60,6 +71,7 @@ final class CarbonHotkeyBackend: HotkeyBackend {
 
         hotKeyRefs[id] = ref
         handlers[id] = handler
+        registered[id] = (shortcut, handler)
         return true
     }
 
@@ -74,6 +86,7 @@ final class CarbonHotkeyBackend: HotkeyBackend {
             UnregisterEventHotKey(ref)
         }
         handlers.removeValue(forKey: id)
+        registered.removeValue(forKey: id)
     }
 
     fileprivate func handlePressed(id: UInt32) {
@@ -92,26 +105,24 @@ final class CarbonHotkeyBackend: HotkeyBackend {
         stopRepeating()
         repeatingID = id
 
-        repeatTimer = Timer.scheduledTimer(
-            withTimeInterval: initialDelay,
-            repeats: false
-        ) { [weak self] _ in
+        let timer = Timer(timeInterval: initialDelay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.beginRepeatingTicks(id: id)
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        repeatTimer = timer
     }
 
     private func beginRepeatingTicks(id: UInt32) {
         guard repeatingID == id else { return }
-        repeatTimer = Timer.scheduledTimer(
-            withTimeInterval: repeatInterval,
-            repeats: true
-        ) { [weak self] _ in
+        let timer = Timer(timeInterval: repeatInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.fireRepeat(id: id)
             }
         }
+        RunLoop.main.add(timer, forMode: .common)
+        repeatTimer = timer
     }
 
     private func fireRepeat(id: UInt32) {
