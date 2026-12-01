@@ -40,6 +40,9 @@ final class HUDController {
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.level = .screenSaver
+        // 기본값이면 orderOut 뒤 약 0.3초간 창 서버의 닫힘 전환이 이어지고,
+        // 그 사이에 다시 띄운 패널은 전환이 끝날 때까지 투명하게 남는다.
+        panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
         let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: panelSize))
