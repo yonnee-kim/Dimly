@@ -15,6 +15,9 @@ final class PreferencesWindowController: NSWindowController {
     private let dimRecorder = ShortcutRecorderView(
         frame: NSRect(x: 0, y: 0, width: 160, height: 26)
     )
+    private static let stepPercentRange = 1...25
+    private let stepField = NSTextField()
+    private let stepStepper = NSStepper()
     private let brightnessKeysToggle = NSSwitch()
     private let builtinToggle = NSSwitch()
     private let loginItemToggle = NSSwitch()
@@ -52,6 +55,7 @@ final class PreferencesWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         brightenRecorder.shortcut = settings.brighten
         dimRecorder.shortcut = settings.dim
+        showStepPercent(storedStepPercent)
         builtinToggle.state = settings.includesBuiltin ? .on : .off
         loginItemToggle.state = loginItem.isEnabled ? .on : .off
         brightnessKeysToggle.state = settings.usesBrightnessKeys ? .on : .off
@@ -111,19 +115,38 @@ final class PreferencesWindowController: NSWindowController {
     }
 
     private func stepSizeRow() -> NSView {
-        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.addItems(withTitles: ["5%", "10%", "25%"])
-        let current = Int((settings.stepSize * 100).rounded())
-        let title = "\(current)%"
-        popup.selectItem(withTitle: title)
-        // stepSize가 5/10/25%가 아니면 selectItem(withTitle:)이 no-op이라
-        // 팝업이 첫 항목을 보여준 채 실제 값과 어긋난다. 10%로 대체한다.
-        if popup.titleOfSelectedItem != title {
-            popup.selectItem(withTitle: "10%")
-        }
-        popup.target = self
-        popup.action = #selector(stepSizeChanged(_:))
-        return labeledRow(title: "조절 단위", control: popup)
+        stepStepper.minValue = Double(Self.stepPercentRange.lowerBound)
+        stepStepper.maxValue = Double(Self.stepPercentRange.upperBound)
+        stepStepper.increment = 1
+        stepStepper.target = self
+        stepStepper.action = #selector(stepStepperChanged(_:))
+
+        stepField.alignment = .right
+        stepField.cell?.sendsActionOnEndEditing = true
+        stepField.target = self
+        stepField.action = #selector(stepFieldChanged(_:))
+        stepField.widthAnchor.constraint(equalToConstant: 52).isActive = true
+
+        let control = NSStackView(views: [stepField, stepStepper])
+        control.orientation = .horizontal
+        control.spacing = 4
+        return labeledRow(title: "조절 단위", control: control)
+    }
+
+    private var storedStepPercent: Int {
+        Int((settings.stepSize * 100).rounded())
+    }
+
+    private func showStepPercent(_ percent: Int) {
+        stepStepper.integerValue = percent
+        stepField.stringValue = "\(percent)%"
+    }
+
+    private func saveStepPercent(_ percent: Int) {
+        let range = Self.stepPercentRange
+        let clamped = min(max(percent, range.lowerBound), range.upperBound)
+        settings.stepSize = Double(clamped) / 100
+        showStepPercent(clamped)
     }
 
     private func builtinToggleRow() -> NSView {
@@ -144,9 +167,16 @@ final class PreferencesWindowController: NSWindowController {
         return labeledRow(title: "밝기 키 사용", control: brightnessKeysToggle)
     }
 
-    @objc private func stepSizeChanged(_ sender: NSPopUpButton) {
-        let percent = Double(sender.title.dropLast()) ?? 10
-        settings.stepSize = percent / 100
+    @objc private func stepStepperChanged(_ sender: NSStepper) {
+        saveStepPercent(sender.integerValue)
+    }
+
+    @objc private func stepFieldChanged(_ sender: NSTextField) {
+        let text = sender.stringValue
+            .replacingOccurrences(of: "%", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        // 숫자가 아니면 저장된 값으로 되돌린다.
+        saveStepPercent(Int(text) ?? storedStepPercent)
     }
 
     @objc private func builtinToggled(_ sender: NSSwitch) {
