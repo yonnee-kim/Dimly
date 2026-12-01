@@ -35,6 +35,7 @@ macOS 14 Sonoma 이상
 - 내장 화면 포함 여부 — 기본은 제외다. 맥북 화면은 하드웨어 밝기 조절이 정상 동작하므로 감마까지 겹치면 혼란스럽다
 - 로그인 시 실행 — 기본은 꺼짐
 - 밝기 키 사용 — 기본은 꺼짐. 아래 참고
+- 맥북 밝기 연동 — 기본은 꺼짐. 아래 참고
 
 ## 화면이 너무 어두워졌다면
 
@@ -56,6 +57,16 @@ pkill -x Dimly
 
 Dimly는 이 상황을 감지하면 "밝기 키 사용" 설정을 자동으로 끈다. 켜져 있다고 표시하면서 동작하지 않는 것보다 낫기 때문이다. 권한을 다시 준 뒤 설정에서 켜면 된다.
 
+### 맥북 밝기 연동
+
+켜면 맥북 화면 밝기를 바꿀 때 외장 모니터가 따라 움직인다. 밝기 키, 제어 센터, 자동 밝기 무엇으로 바꿔도 된다.
+
+맥북과 외장 모니터는 같은 %라도 밝기가 다르므로 "연동 기준"으로 비율을 맞춘다. 기준이 80%면 맥북이 80% 이상일 때 외장은 100%, 맥북 40%일 때 외장 50%가 된다. 외장 밝기의 하한 15%는 그대로 지킨다.
+
+- 단축키로 외장 모니터를 직접 조절하면 그 값은 맥북 밝기가 다음에 바뀔 때까지 유지된다
+- 덮개를 닫고 외장 모니터만 쓰는 동안에는 연동이 멈춘다
+- 맥북 밝기는 macOS 비공개 API로 읽는다. Apple Silicon에는 공개된 방법이 없기 때문이다. OS 업데이트로 이 API가 사라지면 연동 설정만 자동으로 꺼지고 나머지 기능은 그대로 동작한다
+
 ## 동작 원리와 한계
 
 `CGSetDisplayTransferByFormula`로 감마 커브의 최댓값을 낮춘다. 하드웨어 백라이트를 제어하는 것이 아니므로 다음 한계가 있다.
@@ -73,6 +84,12 @@ Dimly는 이 상황을 감지하면 "밝기 키 사용" 설정을 자동으로 �
 brew install xcodegen
 xcodegen generate
 xcodebuild -project Dimly.xcodeproj -scheme Dimly build
+```
+
+설치된 Dimly가 실행 중이면 `xcodebuild test`가 "test runner exited ... before establishing connection"으로 실패한다. 테스트 호스트 앱이 중복 실행 검사에 걸려 바로 종료되기 때문이다. 번들 ID를 바꿔 실행한다.
+
+```bash
+xcodebuild test -project Dimly.xcodeproj -scheme Dimly PRODUCT_BUNDLE_IDENTIFIER=dev.yonnee.Dimly.localtest
 ```
 
 ## 라이선스
