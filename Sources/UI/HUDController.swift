@@ -3,7 +3,7 @@ import AppKit
 /// 밝기 조절 시 표시되는 오버레이 패널의 수명을 관리한다.
 @MainActor
 final class HUDController {
-    private let panelSize = NSSize(width: 360, height: 76)
+    private let panelSize = NSSize(width: 300, height: 52)
     private let visibleDuration: TimeInterval = 1.2
     private let fadeDuration: TimeInterval = 0.25
 
@@ -17,9 +17,13 @@ final class HUDController {
     func show(level: Double, on displayFrame: CGRect) {
         generation += 1
         let panel = existingPanel()
-        hudView?.fillRatio = BrightnessCoordinator.normalizedPosition(for: level)
+        let target = frame(in: displayFrame)
+        // 같은 화면에서 떠 있는 동안만 이어서 움직인다. 다른 화면으로 옮겨 가면
+        // 바가 그 화면과 무관한 이전 값에서 출발하게 된다.
+        let animated = panel.isVisible && panel.frame == target
+        hudView?.update(level: level, animated: animated)
 
-        panel.setFrame(frame(in: displayFrame), display: true)
+        panel.setFrame(target, display: true)
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
@@ -45,23 +49,36 @@ final class HUDController {
         panel.animationBehavior = .none
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: panelSize))
+        let view = HUDView(frame: NSRect(origin: .zero, size: panelSize))
+        view.autoresizingMask = [.width, .height]
+
+        panel.contentView = background(containing: view)
+        self.panel = panel
+        hudView = view
+        return panel
+    }
+
+    /// macOS 26부터는 시스템 HUD와 같은 Liquid Glass, 그 이전은 HUD 머티리얼.
+    private func background(containing view: NSView) -> NSView {
+        let rect = NSRect(origin: .zero, size: panelSize)
+        let radius = panelSize.height / 2
+
+        if #available(macOS 26.0, *) {
+            let glass = NSGlassEffectView(frame: rect)
+            glass.cornerRadius = radius
+            glass.contentView = view
+            return glass
+        }
+
+        let effect = NSVisualEffectView(frame: rect)
         effect.material = .hudWindow
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.wantsLayer = true
-        effect.layer?.cornerRadius = 22
+        effect.layer?.cornerRadius = radius
         effect.layer?.masksToBounds = true
-        effect.autoresizingMask = [.width, .height]
-
-        let view = HUDView(frame: NSRect(origin: .zero, size: panelSize))
-        view.autoresizingMask = [.width, .height]
         effect.addSubview(view)
-
-        panel.contentView = effect
-        self.panel = panel
-        hudView = view
-        return panel
+        return effect
     }
 
     /// 대상 화면의 중앙 하단에 배치한다.

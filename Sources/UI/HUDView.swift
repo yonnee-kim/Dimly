@@ -1,26 +1,14 @@
 import AppKit
 
-/// 밝기 표시 바. 그리기만 담당하며 화면 선택·타이머는 HUDController가 맡는다.
+/// 밝기 표시 내용. 그리기만 담당하며 화면 선택·타이머는 HUDController가 맡는다.
 final class HUDView: NSView {
-    /// 0.0~1.0. 밝기 하한을 0, 상한을 1로 정규화한 값이다.
-    var fillRatio: Double = 1.0 {
-        didSet { needsDisplay = true }
-    }
-
-    private let minIcon = NSImageView()
-    private let maxIcon = NSImageView()
-
-    private let minIconSize: CGFloat = 17
-    private let maxIconSize: CGFloat = 22
-    private let sidePadding: CGFloat = 22
-    private let iconGap: CGFloat = 14
-    private let trackHeight: CGFloat = 8
-    private let dotDiameter: CGFloat = 2.5
-    private let dotSpacing: CGFloat = 9
+    private let icon = NSImageView()
+    private let bar = LevelBarView()
+    private let percentLabel = NSTextField(labelWithString: "")
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        setUpIcons()
+        setUpSubviews()
     }
 
     @available(*, unavailable)
@@ -28,75 +16,100 @@ final class HUDView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private func setUpIcons() {
-        configure(minIcon, symbol: "sun.min.fill")
-        configure(maxIcon, symbol: "sun.max.fill")
+    /// - Parameter animated: 이미 떠 있는 HUD를 이어서 조절할 때만 true.
+    ///   새로 뜰 때 이전 값에서 출발하는 움직임은 틀린 정보다.
+    func update(level: Double, animated: Bool) {
+        percentLabel.stringValue = "\(Int((level * 100).rounded()))%"
+        bar.setRatio(BrightnessCoordinator.normalizedPosition(for: level), animated: animated)
+    }
+
+    private func setUpSubviews() {
+        icon.image = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
+        icon.contentTintColor = .labelColor
+
+        let bodySize = NSFont.preferredFont(forTextStyle: .body).pointSize
+        let font = NSFont.monospacedDigitSystemFont(ofSize: bodySize, weight: .semibold)
+        percentLabel.font = font
+        percentLabel.textColor = .labelColor
+        percentLabel.alignment = .right
+
+        for view in [icon, bar, percentLabel] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+
+        // 자릿수가 바뀌어도 바 길이가 흔들리지 않도록 가장 긴 값 기준으로 폭을 고정한다.
+        let labelWidth = ceil(("100%" as NSString).size(withAttributes: [.font: font]).width)
 
         NSLayoutConstraint.activate([
-            minIcon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: sidePadding),
-            minIcon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            minIcon.widthAnchor.constraint(equalToConstant: minIconSize),
-            minIcon.heightAnchor.constraint(equalToConstant: minIconSize),
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            maxIcon.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -sidePadding),
-            maxIcon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            maxIcon.widthAnchor.constraint(equalToConstant: maxIconSize),
-            maxIcon.heightAnchor.constraint(equalToConstant: maxIconSize),
+            bar.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 12),
+            bar.centerYAnchor.constraint(equalTo: centerYAnchor),
+            bar.heightAnchor.constraint(equalToConstant: 6),
+
+            percentLabel.leadingAnchor.constraint(equalTo: bar.trailingAnchor, constant: 14),
+            percentLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
+            percentLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            percentLabel.widthAnchor.constraint(equalToConstant: labelWidth),
         ])
     }
+}
 
-    private func configure(_ view: NSImageView, symbol: String) {
-        view.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        view.image?.isTemplate = true
-        view.contentTintColor = .labelColor
-        view.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(view)
+/// 캡슐 트랙과 채움. 채움 길이를 애니메이션하려고 draw(_:) 대신 레이어로 그린다.
+private final class LevelBarView: NSView {
+    private let fill = CALayer()
+    private var ratio: Double = 1
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        layer?.addSublayer(fill)
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-
-        let track = trackRect()
-        let radius = track.height / 2
-
-        NSColor.labelColor.withAlphaComponent(0.2).setFill()
-        NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
-
-        drawTicks(in: track)
-
-        let ratio = min(max(fillRatio, 0), 1)
-        guard ratio > 0 else { return }
-        // 채움 폭이 트랙 높이보다 작으면 캡슐이 찌그러지므로 최소치를 준다.
-        let width = max(track.width * CGFloat(ratio), track.height)
-        let fill = NSRect(x: track.minX, y: track.minY, width: width, height: track.height)
-        NSColor.labelColor.setFill()
-        NSBezierPath(roundedRect: fill, xRadius: radius, yRadius: radius).fill()
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
-    private func trackRect() -> NSRect {
-        let left = sidePadding + minIconSize + iconGap
-        let right = bounds.width - sidePadding - maxIconSize - iconGap
-        return NSRect(
-            x: left,
-            y: bounds.midY - trackHeight / 2,
-            width: max(right - left, 0),
-            height: trackHeight
-        )
+    override var wantsUpdateLayer: Bool { true }
+
+    /// 레이어 색은 CGColor라 라이트/다크 전환 때마다 여기서 다시 칠한다.
+    override func updateLayer() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.backgroundColor = NSColor.tertiaryLabelColor.cgColor
+        fill.backgroundColor = NSColor.labelColor.cgColor
+        CATransaction.commit()
     }
 
-    /// 빈 구간의 눈금. 채움 막대가 위를 덮으므로 채워진 쪽에서는 보이지 않는다.
-    private func drawTicks(in track: NSRect) {
-        NSColor.labelColor.withAlphaComponent(0.35).setFill()
-        var x = track.minX + dotSpacing
-        while x < track.maxX - dotSpacing / 2 {
-            let dot = NSRect(
-                x: x - dotDiameter / 2,
-                y: track.midY - dotDiameter / 2,
-                width: dotDiameter,
-                height: dotDiameter
-            )
-            NSBezierPath(ovalIn: dot).fill()
-            x += dotSpacing
+    override func layout() {
+        super.layout()
+        layer?.cornerRadius = bounds.height / 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fill.cornerRadius = bounds.height / 2
+        fill.frame = fillFrame()
+        CATransaction.commit()
+    }
+
+    func setRatio(_ ratio: Double, animated: Bool) {
+        self.ratio = min(max(ratio, 0), 1)
+        CATransaction.begin()
+        if animated {
+            CATransaction.setAnimationDuration(0.15)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
+        } else {
+            CATransaction.setDisableActions(true)
         }
+        fill.frame = fillFrame()
+        CATransaction.commit()
+    }
+
+    private func fillFrame() -> CGRect {
+        CGRect(x: 0, y: 0, width: bounds.width * ratio, height: bounds.height)
     }
 }
