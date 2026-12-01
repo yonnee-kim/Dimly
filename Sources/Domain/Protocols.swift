@@ -17,4 +17,6 @@ protocol DisplayProviding {
 protocol SettingsProviding {
     var includesBuiltin: Bool { get }
     var stepSize: Double { get }
+    /// 맥북 밝기가 이 값 이상이면 외장 디스플레이를 최대로 둔다.
+    var syncFullAt: Double { get }
 }

@@ -34,11 +34,23 @@ final class Settings: SettingsProviding {
         set { defaults.set(newValue, forKey: Keys.usesBrightnessKeys) }
     }
 
+    var syncsWithBuiltin: Bool {
+        get { defaults.bool(forKey: Keys.syncsWithBuiltin) }
+        set { defaults.set(newValue, forKey: Keys.syncsWithBuiltin) }
+    }
+
+    var syncFullAt: Double {
+        get { defaults.double(forKey: Keys.syncFullAt) }
+        set { defaults.set(newValue, forKey: Keys.syncFullAt) }
+    }
+
     private func registerDefaults() {
         defaults.register(defaults: [
             Keys.includesBuiltin: false,
             Keys.stepSize: 0.1,
             Keys.usesBrightnessKeys: false,
+            Keys.syncsWithBuiltin: false,
+            Keys.syncFullAt: 0.8,
         ])
     }
 
@@ -58,5 +70,7 @@ final class Settings: SettingsProviding {
         static let brighten = "shortcut.brighten"
         static let dim = "shortcut.dim"
         static let usesBrightnessKeys = "usesBrightnessKeys"
+        static let syncsWithBuiltin = "syncsWithBuiltin"
+        static let syncFullAt = "syncFullAt"
     }
 }
