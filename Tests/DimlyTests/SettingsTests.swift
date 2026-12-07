@@ -25,6 +25,8 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(settings.stepSize, 0.1)
         XCTAssertFalse(settings.includesBuiltin)
         XCTAssertFalse(settings.usesBrightnessKeys)
+        XCTAssertFalse(settings.syncsWithBuiltin)
+        XCTAssertEqual(settings.syncFullAt, 0.8)
     }
 
     func testDefaultShortcutsWhenNothingStored() {
@@ -50,9 +52,13 @@ final class SettingsTests: XCTestCase {
         let settings = Settings(defaults: defaults)
         settings.stepSize = 0.25
         settings.includesBuiltin = true
+        settings.syncsWithBuiltin = true
+        settings.syncFullAt = 0.6
 
         let reloaded = Settings(defaults: defaults)
         XCTAssertEqual(reloaded.stepSize, 0.25)
         XCTAssertTrue(reloaded.includesBuiltin)
+        XCTAssertTrue(reloaded.syncsWithBuiltin)
+        XCTAssertEqual(reloaded.syncFullAt, 0.6)
     }
 }

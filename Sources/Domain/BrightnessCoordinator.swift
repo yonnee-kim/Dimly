@@ -57,6 +57,14 @@ final class BrightnessCoordinator {
         return min(max((level - minLevel) / range, 0), 1)
     }
 
+    /// 외장 디스플레이를 맥북 밝기에 맞춘다. 맥북이 syncFullAt 이상이면 최대,
+    /// 그 아래는 비례해 줄인다. 내장 화면은 기준이라 내장 포함 설정과 무관하게 건드리지 않는다.
+    func syncExternals(toBuiltin brightness: Double) {
+        for display in displays.displays where !display.isBuiltin {
+            setLevel(brightness / settings.syncFullAt, for: display)
+        }
+    }
+
     /// 조절 대상이 되는 디스플레이. 메뉴와 조절 로직이 같은 기준을 쓰도록
     /// 여기 한 곳에서만 판단한다.
     var eligibleDisplays: [Display] {

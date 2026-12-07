@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registry: DisplayRegistry!
     private var hotkeys: HotkeyBackend!
     private var eventTap: EventTapHotkeyBackend?
+    private var builtinMonitor: BuiltinBrightnessMonitor!
     private let settings = Settings()
     private let hud = HUDController()
     private let loginItem = LoginItemService()
@@ -33,8 +34,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings
         )
 
+        builtinMonitor = BuiltinBrightnessMonitor(displays: registry)
+        builtinMonitor.onChange = { [weak self] brightness in
+            self?.coordinator.syncExternals(toBuiltin: brightness)
+        }
+
         registry.onReconfigure = { [weak self] in
-            self?.coordinator.reapplyAll()
+            guard let self else { return }
+            self.coordinator.reapplyAll()
+            // 새로 연결된 외장 모니터는 저장값이 낡았을 수 있으니 맥북 밝기에 다시 맞춘다.
+            if self.settings.syncsWithBuiltin {
+                self.builtinMonitor.resync()
+            }
         }
 
         menuBar = MenuBarController(coordinator: coordinator)
@@ -48,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settings.usesBrightnessKeys = false
         }
         coordinator.reapplyAll()
+        // 저장된 레벨 위에 연동 값을 덮어써야 하므로 reapplyAll 뒤에 시작한다.
+        if settings.syncsWithBuiltin && !builtinMonitor.start() {
+            settings.syncsWithBuiltin = false
+        }
     }
 
     private func isAlreadyRunning() -> Bool {
@@ -113,6 +128,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.eventTap = nil
                     self.settings.usesBrightnessKeys = false
                 }
+            }
+            preferences?.onBuiltinSyncToggled = { [weak self] isOn in
+                guard let self else { return }
+                if isOn {
+                    if self.builtinMonitor.start() {
+                        self.settings.syncsWithBuiltin = true
+                    } else {
+                        self.preferences?.revertBuiltinSyncToggle()
+                    }
+                } else {
+                    self.builtinMonitor.stop()
+                    self.settings.syncsWithBuiltin = false
+                }
+            }
+            preferences?.onSyncFullAtChanged = { [weak self] in
+                guard let self, self.settings.syncsWithBuiltin else { return }
+                self.builtinMonitor.resync()
             }
         }
         preferences?.showWindow(nil)

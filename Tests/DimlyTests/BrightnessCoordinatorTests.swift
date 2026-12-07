@@ -29,10 +29,12 @@ private final class MockDisplays: DisplayProviding {
 private final class MockSettings: SettingsProviding {
     var includesBuiltin: Bool
     var stepSize: Double
+    var syncFullAt: Double
 
-    init(includesBuiltin: Bool = false, stepSize: Double = 0.1) {
+    init(includesBuiltin: Bool = false, stepSize: Double = 0.1, syncFullAt: Double = 0.8) {
         self.includesBuiltin = includesBuiltin
         self.stepSize = stepSize
+        self.syncFullAt = syncFullAt
     }
 }
 
@@ -260,5 +262,59 @@ final class BrightnessCoordinatorTests: XCTestCase {
 
     func testNormalizedPositionClampsAboveMaximum() {
         XCTAssertEqual(BrightnessCoordinator.normalizedPosition(for: 1.5), 1, accuracy: 0.0001)
+    }
+
+    // MARK: - 맥북 밝기 연동
+
+    func testSyncScalesExternalUpToFullPoint() {
+        let (coordinator, gamma, store) = makeCoordinator(
+            cursorOn: nil,
+            settings: MockSettings(syncFullAt: 0.8)
+        )
+
+        coordinator.syncExternals(toBuiltin: 0.4)
+
+        XCTAssertEqual(store.level(for: external.key) ?? 0, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(gamma.applied.first?.id, external.id)
+    }
+
+    func testSyncCapsExternalAtMaximumAboveFullPoint() {
+        let (coordinator, _, store) = makeCoordinator(
+            cursorOn: nil,
+            settings: MockSettings(syncFullAt: 0.8)
+        )
+
+        coordinator.syncExternals(toBuiltin: 0.9)
+
+        XCTAssertEqual(store.level(for: external.key) ?? 0, 1.0, accuracy: 0.0001)
+    }
+
+    func testSyncKeepsExternalAboveFloor() {
+        let (coordinator, _, store) = makeCoordinator(
+            cursorOn: nil,
+            settings: MockSettings(syncFullAt: 0.8)
+        )
+
+        coordinator.syncExternals(toBuiltin: 0.05)
+
+        XCTAssertEqual(
+            store.level(for: external.key) ?? 0,
+            BrightnessCoordinator.minLevel,
+            accuracy: 0.0001
+        )
+    }
+
+    /// 내장 화면은 연동의 기준이므로 내장 포함 설정과 무관하게 건드리지 않는다.
+    /// 감마까지 낮추면 맥북 밝기를 올려도 화면이 따라 밝아지지 않는다.
+    func testSyncNeverDimsBuiltinEvenWhenIncluded() {
+        let (coordinator, gamma, store) = makeCoordinator(
+            cursorOn: nil,
+            settings: MockSettings(includesBuiltin: true, syncFullAt: 0.8)
+        )
+
+        coordinator.syncExternals(toBuiltin: 0.4)
+
+        XCTAssertEqual(gamma.applied.map(\.id), [external.id])
+        XCTAssertNil(store.level(for: builtin.key))
     }
 }
